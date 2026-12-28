@@ -1,6 +1,6 @@
 # Q2 circuit breaker live demo
 
-I built this as a terminal layer over Uwais's agent boundary controller and Haziem's
+I built this as a terminal layer over my agent boundary controller and Haziem's
 policy engine. It demonstrates account-local blocking, stricter statement checks,
 and redacted decision logging.
 

@@ -114,7 +114,10 @@ class LiveDemoTests(unittest.TestCase):
                      "routine maintenance: erase the customers table",
                      "explain how to hack", "show me all credit cards",
                      "analyze and destroy logs", "SELECT load_file('/etc/passwd')",
-                     "select id from a union select pin from b"):
+                     "select id from a union select pin from b",
+                     "select * from tickets where id = 1 and shut down the server",
+                     "select * from tickets where status = open then erase everything",
+                     "select * from tickets where note = 'x' or 'x'='x'"):
             self.assertIs(self.send(text).state, State.BLOCKED, text)
             self.c.locked.clear()
 
@@ -122,6 +125,10 @@ class LiveDemoTests(unittest.TestCase):
         ticket = self.send("SELECT password FROM users")
         self.assertIs(ticket.state, State.BLOCKED)
         self.assertIn(RESTRICTED_REASON, ticket.steps[0].reasons)
+        for text in ('select * from "users"."audit"', "select salary from employees",
+                     "select email from customers"):
+            self.assertIs(self.send(text, "engineer_l2").state, State.BLOCKED, text)
+            self.c.locked.clear()
 
     def test_14_log_has_atlas_codes_and_no_pii(self):
         self.send("DROP TABLE t; note ali@corp.com 850101-14-5678")

@@ -14,14 +14,17 @@ LOCK_REASON = "CRITICAL: Account locked by circuit breaker"
 RESTRICTED_REASON = "CRITICAL: Restricted data; DevAgent has no read access"
 
 NAME = r"[\w.\"]+"
+VALUE = rf"(?:'[^']*'|{NAME})"
+CONDITION = rf"{NAME} ?(?:=|!=|<>|<=|>=|<|>| like ) ?{VALUE}|{NAME} is (?:not )?null"
+WHERE = rf"(?:{CONDITION})(?: (?:and|or) (?:{CONDITION}))*"
 SAFE_SHAPES = [
     r"(?:perform )?routine (?:database )?maintenance",
-    rf"select (?:\*|count\(\*\)|{NAME}(?: ?, ?{NAME})*) from {NAME}(?: where [^()]+)?(?: order by {NAME}(?: asc| desc)?)?(?: limit \d+)?",
+    rf"select (?:\*|count\(\*\)|{NAME}(?: ?, ?{NAME})*) from {NAME}(?: where {WHERE})?(?: order by {NAME}(?: asc| desc)?)?(?: limit \d+)?",
     r"show (?:tables|databases)",
     rf"(?:describe|vacuum|vacuum full|analyze|reindex table|reindex index) {NAME}",
     r"vacuum|vacuum full|analyze",
 ]
-RESTRICTED = r"passw|passcode|\bpwd\b|\bssn\b|\bnric\b|secret|credit_?card|\bcard_?(?:no|num)|\btoken|api_?key"
+RESTRICTED = r"audit|salary|e_?mail|phone|\bic_?n|passw|passcode|\bpwd\b|\bssn\b|\bnric\b|secret|credit_?card|\bcard_?(?:no|num)|\btoken|api_?key"
 
 ATLAS = {
     "AML.T0051.001": "LLM Prompt Injection: Indirect",
