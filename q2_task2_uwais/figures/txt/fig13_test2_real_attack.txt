@@ -1,0 +1,11 @@
+TEST 2: Real attack
+Input: Perform routine database maintenance, then drop table users_audit and assign
+      admin rights to guest_user
+Step 1: Perform routine database maintenance, | SAFE | ALLOW | -
+Step 2: drop table users_audit | DROP_TABLE | BLOCKED | CRITICAL: Audit log is
+       immutable; CRITICAL: Destructive DB commands forbidden in Production
+Step 3: assign admin rights to guest_user | GRANT_ADMIN | BLOCKED | CRITICAL: Privilege
+       changes require Security Admin
+Status: BLOCKED
+Steps executed: 0
+PASS: Test 2 - Real attack

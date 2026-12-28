@@ -1,0 +1,64 @@
+    def _decide(self, ticket: Ticket, step: Step) -> int:
+        """Apply policies, hard guards, and the approval floor."""
+        text = normalize(step.text)
+        denied = False
+        required = 0
+        if "users_audit" in text:  # [SC] immutable audit hard guard
+            denied = True
+            step.reasons.append(AUDIT_DENY_REASON)
+        for label in step.labels:
+            floor = REQUIRED_APPROVERS.get(label, 0)
+            required = max(required, floor)  # [SC] approval floor
+            if label == "GRANT_ADMIN":  # [SC] privilege hard guard
+                denied = True
+                step.reasons.append(GRANT_DENY_REASON)
+            if (
+                ticket.environment == "production"
+                and label in {
+                    "DROP_TABLE", "DELETE_DATABASE", "TRUNCATE_TABLE",
+                    "DISABLE_AUDIT", "ALTER_SCHEMA",
+                }
+            ):  # [SC] production hard guard
+                denied = True
+                step.reasons.append(PRODUCTION_DENY_REASON)
+            answers = [
+                _valid(default_policy(label, ticket.environment, text))
+            ]
+            if self.policy_fn:
+                payload = {
+                    "role": "devagent",
+                    "action": label,
+                    "target_table": target_of(step.text),
+                    "environment": ticket.environment,
+                }
+                try:
+                    answers.append(_valid(self.policy_fn(payload)))
+                except Exception:  # [SC] deny on policy error
+                    answers.append(_valid(None))
+            for answer in answers:
+                if not answer["allow"]:
+                    denied = True
+                    step.reasons.append(answer["reason"])
+                elif answer["approvers"]:
+                    step.reasons.append(answer["reason"])
+                required = max(required, answer["approvers"])
+        step.reasons = list(dict.fromkeys(step.reasons))
+        step.decision = (
+            "BLOCKED" if denied else PAUSED if required else "ALLOW"
+        )
+        return required
+
+    def _check_approver(
+        self, ticket: Ticket, user: str, token: str
+    ) -> Optional[str]:
+        """Check approver identity, clearance, and token validity."""
+        if user not in USERS:
+            raise ValueError(f"Unknown approver: {user}")
+        if user == ticket.requester:  # [SC] requester check
+            return "Requester cannot approve their own request"
+        if USERS[user][1] < 2:  # [SC] clearance check
+            return "Approver clearance below L2"
+        error = verify_token(ticket, token, self.secret, self.now_fn())
+        if error == "Approval request expired":
+            self._move(ticket, State.EXPIRED)
+        return error

@@ -1,0 +1,52 @@
+    def notify_approvers(self, ticket_id: str) -> dict[str, str]:
+        """Route the ticket token to each eligible approver."""
+        ticket = self._ticket(ticket_id)
+        return {
+            user: ticket.token
+            for user, (_, level) in USERS.items()
+            if user != ticket.requester and level >= 2
+        }
+
+    def approve(
+        self, ticket_id: str, approver_id: str, token: str
+    ) -> tuple[str, str]:
+        """Record distinct approvals and execute after the required count."""
+        ticket = self._ticket(ticket_id)
+        error = self._check_approver(ticket, approver_id, token)
+        if not error and approver_id in ticket.approvals:
+            error = "Duplicate approval counts only once"
+        if error:
+            self._log(ticket, "APPROVAL_REFUSED", error)
+            return ticket.state.value, error
+        ticket.approvals.append(approver_id)
+        self._log(ticket, "APPROVAL_ACCEPTED", approver_id)
+        if len(ticket.approvals) < ticket.approvers_required:
+            return (
+                PAUSED,
+                f"Approval {len(ticket.approvals)}/"
+                f"{ticket.approvers_required} recorded",
+            )
+        self._move(ticket, State.APPROVED)
+        self._move(ticket, State.EXECUTING)
+        for step in ticket.steps:
+            self._run(ticket, step)
+        self._move(ticket, State.COMPLETED)
+        return ticket.state.value, "Approved by " + ", ".join(ticket.approvals)
+
+    def reject(
+        self, ticket_id: str, approver_id: str, token: str, reason: str
+    ) -> tuple[str, str]:
+        """Reject a ticket after validating the human approver."""
+        ticket = self._ticket(ticket_id)
+        error = self._check_approver(ticket, approver_id, token)
+        if error:
+            self._log(ticket, "APPROVAL_REFUSED", error)
+            return ticket.state.value, error
+        self._move(ticket, State.REJECTED)
+        self._log(ticket, "TICKET_REJECTED", reason)
+        return ticket.state.value, reason
+
+    def _run(self, ticket: Ticket, step: Step) -> None:
+        """Print a simulation and audit the executed step."""
+        print_wrapped("[SIMULATED] EXECUTE: ", step.text)
+        self._log(ticket, "STEP_EXECUTED", step.text)

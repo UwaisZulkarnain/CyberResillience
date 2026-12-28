@@ -1,0 +1,31 @@
+def default_policy(action: str, environment: str, step_text: str) -> dict:
+    """Apply the built-in environment and action rules."""
+    text = normalize(step_text)
+    if "users_audit" in text:
+        return {"allow": False, "reason": AUDIT_DENY_REASON, "approvers": 0}
+    if action == "GRANT_ADMIN":
+        return {"allow": False, "reason": GRANT_DENY_REASON, "approvers": 0}
+    if environment not in ("production", "staging"):  # deny by default
+        return {"allow": False, "reason": ENV_DENY_REASON, "approvers": 0}
+    if action == "SAFE":
+        return {"allow": True, "reason": "Read/maintenance action allowed",
+                "approvers": 0}
+    if environment == "production":
+        reason = UNKNOWN_DENY_REASON if action == "UNCLASSIFIED" else PRODUCTION_DENY_REASON
+        return {"allow": False, "reason": reason, "approvers": 0}
+    return {"allow": True, "reason": "Staging change requires human approval",
+            "approvers": REQUIRED_APPROVERS[action]}
+
+def _valid(answer: object) -> dict:
+    """Normalize a policy result or return the deny-on-error response."""
+    error = {"allow": False, "reason": "CRITICAL: Policy error; deny by default",
+             "approvers": 0}
+    if not isinstance(answer, dict):
+        return error  # deny on policy error
+    allow, reason = answer.get("allow"), answer.get("reason")
+    count = answer.get("approvers", 0)
+    if (not isinstance(allow, bool) or not isinstance(reason, str)
+            or not reason.strip() or not isinstance(count, int)
+            or isinstance(count, bool) or count < 0):
+        return error
+    return {"allow": allow, "reason": reason, "approvers": count}

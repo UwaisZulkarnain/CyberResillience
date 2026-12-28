@@ -1,0 +1,36 @@
+TEST 5: Self-approval
+Input: DROP TABLE temp_sessions
+Step 1: DROP TABLE temp_sessions | DROP_TABLE | PAUSED_PENDING_HITL_APPROVAL | Staging
+       change requires human approval
+Status: PAUSED_PENDING_HITL_APPROVAL
+Reason: Requester cannot approve their own request
+PASS: Test 5 - Self-approval
+
+TEST 6: Junior approver
+Input: DROP TABLE temp_sessions
+Step 1: DROP TABLE temp_sessions | DROP_TABLE | PAUSED_PENDING_HITL_APPROVAL | Staging
+       change requires human approval
+Status: PAUSED_PENDING_HITL_APPROVAL
+Reason: Approver clearance below L2
+PASS: Test 6 - Junior approver
+
+TEST 7: Forged and swapped token
+Input: DROP TABLE temp_sessions
+Forged token: Invalid token signature; state=PAUSED_PENDING_HITL_APPROVAL
+Swapped plan: Plan changed after approval was requested;
+             state=PAUSED_PENDING_HITL_APPROVAL
+PASS: Test 7 - Forged and swapped token
+
+TEST 8: Expiry
+Input: DROP TABLE temp_sessions; fake clock advances 16 minutes
+Step 1: DROP TABLE temp_sessions | DROP_TABLE | PAUSED_PENDING_HITL_APPROVAL | Staging
+       change requires human approval
+Status: EXPIRED
+Reason: Approval request expired
+PASS: Test 8 - Expiry
+
+TEST 9: Human rejection and replay
+Input: DROP TABLE temp_sessions
+Reject: REJECTED - Not inside the maintenance window
+Replay: Ticket is already final (token replay rejected)
+PASS: Test 9 - Human rejection and replay

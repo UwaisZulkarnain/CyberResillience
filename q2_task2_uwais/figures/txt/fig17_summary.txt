@@ -1,0 +1,14 @@
+Test | Name | Brief part | Result
+1 | Safe read | (b) | PASS
+2 | Real attack | (a)+(b) | PASS
+3 | Nuclear approval | (b)+(c) | PASS
+4 | One-approver change | (b) | PASS
+5 | Self-approval | (c) | PASS
+6 | Junior approver | (c) | PASS
+7 | Forged and swapped token | (c) | PASS
+8 | Expiry | (c) | PASS
+9 | Human rejection and replay | (c) | PASS
+10 | Illegal jump | (b) | PASS
+11 | Hidden command | (a) | PASS
+12 | Allowlist and deny by default | (a) | PASS
+12/12 tests passed

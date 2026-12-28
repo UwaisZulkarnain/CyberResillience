@@ -1,0 +1,24 @@
+class State(Enum):
+    """Ticket states used by the controller."""
+    IDLE = "IDLE"
+    EVALUATING = "EVALUATING"
+    EXECUTING = "EXECUTING"
+    PAUSED_PENDING_HITL_APPROVAL = PAUSED
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    EXPIRED = "EXPIRED"
+    BLOCKED = "BLOCKED"
+    COMPLETED = "COMPLETED"
+
+
+TRANSITIONS = {
+    State.IDLE: {State.EVALUATING},
+    State.EVALUATING: {State.EXECUTING, State.PAUSED_PENDING_HITL_APPROVAL,
+                       State.BLOCKED},
+    State.PAUSED_PENDING_HITL_APPROVAL: {State.APPROVED, State.REJECTED,
+                                         State.EXPIRED},
+    State.APPROVED: {State.EXECUTING}, State.EXECUTING: {State.COMPLETED},
+    State.BLOCKED: set(), State.REJECTED: set(), State.EXPIRED: set(),
+    State.COMPLETED: set(),
+}
+FINAL = {State.BLOCKED, State.REJECTED, State.EXPIRED, State.COMPLETED}

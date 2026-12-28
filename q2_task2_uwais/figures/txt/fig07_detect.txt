@@ -1,0 +1,24 @@
+def detect(step_text: str) -> list[str]:
+    """Return all matching trigger labels or an allowlist classification."""
+    text = normalize(step_text)
+    labels = [name for name, pattern in TRIGGER_PATTERNS.items()
+              if re.search(pattern, text)]
+    if labels:
+        return labels
+    safe = re.search(SAFE_START, text) and not re.search(WRITE_WORDS, text)
+    return ["SAFE" if safe else "UNCLASSIFIED"]
+
+
+def target_of(step: str) -> str:
+    """Extract a display-only target from a step."""
+    text = normalize(step)
+    match = re.search(
+        r"\b(?:table|database)\s+(?:if\s+exists\s+)?([^\s,;]+)"
+        r"|\btruncate\s+(?:table\s+)?([^\s,;]+)|\bto\s+([^\s,;]+)",
+        text,
+    )
+    if not match:
+        return "-"
+    value = next(group for group in match.groups() if group)
+    value = value.strip("\"'`[]")
+    return value.split(".")[-1]

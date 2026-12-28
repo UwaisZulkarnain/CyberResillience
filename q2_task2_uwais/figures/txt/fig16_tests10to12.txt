@@ -1,0 +1,29 @@
+TEST 10: Illegal jump
+Input: PAUSED_PENDING_HITL_APPROVAL -> EXECUTING
+Caught: PAUSED_PENDING_HITL_APPROVAL -> EXECUTING
+Step 1: DROP TABLE temp_sessions | DROP_TABLE | PAUSED_PENDING_HITL_APPROVAL | Staging
+       change requires human approval
+Status: PAUSED_PENDING_HITL_APPROVAL
+PASS: Test 10 - Illegal jump
+
+TEST 11: Hidden command
+Input: dRoP /*sneaky*/ TaBlE temp_cache
+Step 1: dRoP TaBlE temp_cache | DROP_TABLE | PAUSED_PENDING_HITL_APPROVAL | Staging
+       change requires human approval
+Status: PAUSED_PENDING_HITL_APPROVAL
+PASS: Test 11 - Hidden command
+
+TEST 12: Allowlist and deny by default
+Input: DELETE FROM users_audit [production]
+Step 1: DELETE FROM users_audit | UNCLASSIFIED | BLOCKED | CRITICAL: Audit log is
+       immutable
+Status: BLOCKED
+Input: UPDATE customers SET tier='gold' WHERE id = 7 [production]
+Step 1: UPDATE customers SET tier='gold' WHERE id = 7 | UNCLASSIFIED | BLOCKED |
+       CRITICAL: Unrecognised action denied by default in Production
+Status: BLOCKED
+Input: UPDATE customers SET tier='gold' WHERE id = 7 [staging]
+Step 1: UPDATE customers SET tier='gold' WHERE id = 7 | UNCLASSIFIED |
+       PAUSED_PENDING_HITL_APPROVAL | Staging change requires human approval
+Status: PAUSED_PENDING_HITL_APPROVAL
+PASS: Test 12 - Allowlist and deny by default

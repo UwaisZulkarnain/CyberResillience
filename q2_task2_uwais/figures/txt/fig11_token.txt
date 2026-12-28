@@ -1,0 +1,41 @@
+def plan_hash(ticket: Ticket) -> str:
+    """Hash normalized step text and labels in order."""
+    plan = [[normalize(step.text), step.labels] for step in ticket.steps]
+    return hashlib.sha256(json.dumps(plan).encode("utf-8")).hexdigest()
+
+
+def make_token(ticket: Ticket, secret: bytes) -> str:
+    """Sign the ticket id, plan hash, expiry, and nonce."""
+    payload = {"ticket_id": ticket.ticket_id, "plan_hash": plan_hash(ticket),
+               "expires_at": ticket.expires_at, "nonce": secrets.token_hex(8)}
+    encoded = base64.urlsafe_b64encode(
+        json.dumps(payload).encode("utf-8")).decode("ascii").rstrip("=")
+    signature = hmac.new(secret, encoded.encode("ascii"), hashlib.sha256).hexdigest()
+    return encoded + "." + signature
+
+
+def verify_token(ticket: Ticket, token: str, secret: bytes,
+                 now: float) -> Optional[str]:
+    """Check final state, signature, ticket, plan, and expiry in order."""
+    if ticket.state in FINAL:
+        return "Ticket is already final (token replay rejected)"
+    try:
+        encoded, signature = token.rsplit(".", 1)
+        raw = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+        payload = json.loads(raw.decode("utf-8"))
+        expiry = float(payload["expires_at"])
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError,
+            UnicodeDecodeError):
+        return "Invalid token"
+    expected = hmac.new(secret, encoded.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature, expected):  # signature check
+        return "Invalid token signature"
+    if not isinstance(payload, dict):
+        return "Invalid token"
+    if payload.get("ticket_id") != ticket.ticket_id:
+        return "Token belongs to another ticket"
+    if not hmac.compare_digest(str(payload.get("plan_hash", "")), plan_hash(ticket)):
+        return "Plan changed after approval was requested"  # swap attack check
+    if now > expiry:
+        return "Approval request expired"
+    return None

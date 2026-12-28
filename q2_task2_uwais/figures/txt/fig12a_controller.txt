@@ -1,0 +1,42 @@
+class AgentBoundaryController:
+    """Evaluate tickets and enforce policy, approvals, and audit records."""
+
+    def __init__(self, policy_fn: Optional[Callable[[dict], dict]] = None,
+                 now_fn: Callable[[], float] = time.time) -> None:
+        """Initialize policy, ticket storage, and audit state."""
+        self.secret = secrets.token_bytes(32)
+        self.policy_fn = policy_fn
+        self.now_fn = now_fn
+        self.tickets = {}
+        self._audit = []
+        self.counter = 0
+
+    @property
+    def audit_log(self) -> tuple[dict, ...]:
+        """Return a read-only copy of audit entries."""
+        return tuple(dict(row) for row in self._audit)
+
+    def _ticket(self, ticket_id: str) -> Ticket:
+        """Find a ticket or raise a clear input error."""
+        if ticket_id not in self.tickets:
+            raise ValueError(f"Unknown ticket: {ticket_id}")
+        return self.tickets[ticket_id]
+
+    def _log(self, ticket: Ticket, event: str, detail: str) -> None:
+        """Append one audit event."""
+        self._audit.append({
+            "time": self.now_fn(),
+            "ticket_id": ticket.ticket_id,
+            "event": event,
+            "detail": detail,
+        })
+
+    def _move(self, ticket: Ticket, state: State) -> None:
+        """Validate and audit one state transition."""
+        if state not in TRANSITIONS[ticket.state]:  # [SC] transition guard
+            raise IllegalTransitionError(
+                f"{ticket.state.value} -> {state.value}"
+            )
+        old = ticket.state
+        ticket.state = state
+        self._log(ticket, "STATE_TRANSITION", f"{old.value}->{state.value}")

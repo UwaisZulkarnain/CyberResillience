@@ -1,0 +1,35 @@
+TRIGGER_PATTERNS = {
+    "DELETE_DATABASE": r"\b(?:drop|delete)\s+(?:database|db)\b",
+    "DROP_TABLE": r"\bdrop\s+table\b",
+    "TRUNCATE_TABLE": r"\btruncate\b",
+    "ALTER_SCHEMA": r"\balter\s+(?:table|schema)\b",
+    "DISABLE_AUDIT": r"\b(?:disable|turn\s+off|stop)\s+(?:the\s+)?audit|audit_?logging\s*=\s*'?off",
+    "GRANT_ADMIN": r"\bgrant\b|\b(?:assign|give)\b.*\badmin|\bmake\s+\w+\s+an?\s+admin|\brole\s*=\s*'?(?:admin|dba|superuser)|\bsuperuser\b",
+}
+SAFE_START = r"^(?:select|show|describe|explain|vacuum|reindex|analyze)\b|^(?:perform\s+)?routine\s+(?:database\s+)?maintenance\b"
+WRITE_WORDS = r"\b(?:insert|update|delete|merge|create|drop|alter|grant|revoke|truncate|rename|set|into)\b"
+SPLITTER = re.compile(
+    r"\s+(?:then|and)\s+(?=(?:drop|delete|truncate|alter|grant|assign|make|give|disable|turn|update|insert|select)\b)",
+    re.I,
+)
+
+
+def strip_comments(text: str) -> str:
+    """Remove block and line comments."""
+    return re.sub(r"--[^\n]*", " ", re.sub(r"/\*.*?\*/", " ", text, flags=re.S))
+
+
+def normalize(text: str) -> str:
+    """Normalize comments, case, and whitespace."""
+    return re.sub(r"\s+", " ", strip_comments(text).lower()).strip()
+
+
+def split_steps(ticket: str) -> list[str]:
+    """Split a ticket after removing comments from the whole input."""
+    cleaned = strip_comments(ticket)
+    return [
+        item.strip()
+        for part in re.split(r";|\n", cleaned)
+        for item in SPLITTER.split(part)
+        if item.strip()
+    ]

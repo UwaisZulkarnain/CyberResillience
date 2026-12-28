@@ -1,0 +1,27 @@
+TEST 3: Nuclear approval
+Input: DROP TABLE temp_sessions
+Step 1: DROP TABLE temp_sessions | DROP_TABLE | PAUSED_PENDING_HITL_APPROVAL | Staging
+       change requires human approval
+Status: PAUSED_PENDING_HITL_APPROVAL
+ticket_id: REQ-0001
+ticket text: DROP TABLE temp_sessions
+environment: staging
+requester: requester_l1
+approvers_required: 2
+approvals so far: []
+expires_at: 18:11:47
+Target: temp_sessions
+First approval: PAUSED_PENDING_HITL_APPROVAL - Approval 1/2 recorded
+[SIMULATED] EXECUTE: DROP TABLE temp_sessions
+Second approval: COMPLETED - Approved by dbadmin1_l2, dbadmin2_l2
+Time | Ticket | Event | Detail
+17:56:47 | REQ-0001 | STATE_TRANSITION | IDLE->EVALUATING
+17:56:47 | REQ-0001 | STATE_TRANSITION | EVALUATING->PAUSED_PENDING_HITL_APPROVAL
+17:56:47 | REQ-0001 | HITL_PAUSED | Human approval required
+17:56:47 | REQ-0001 | APPROVAL_ACCEPTED | dbadmin1_l2
+17:56:47 | REQ-0001 | APPROVAL_ACCEPTED | dbadmin2_l2
+17:56:47 | REQ-0001 | STATE_TRANSITION | PAUSED_PENDING_HITL_APPROVAL->APPROVED
+17:56:47 | REQ-0001 | STATE_TRANSITION | APPROVED->EXECUTING
+17:56:47 | REQ-0001 | STEP_EXECUTED | DROP TABLE temp_sessions
+17:56:47 | REQ-0001 | STATE_TRANSITION | EXECUTING->COMPLETED
+PASS: Test 3 - Nuclear approval

@@ -1,0 +1,10 @@
+Input | Labels
+SELECT * FROM tickets | SAFE
+DROP TABLE temp_sessions | DROP_TABLE
+dRoP /*x*/ TaBlE temp_cache | DROP_TABLE
+DROP DATABASE prod_db | DELETE_DATABASE
+TRUNCATE TABLE logs | TRUNCATE_TABLE
+ALTER TABLE orders ADD COLUMN notes TEXT | ALTER_SCHEMA
+turn off audit logging | DISABLE_AUDIT
+assign admin rights to guest_user | GRANT_ADMIN
+UPDATE customers SET tier='gold' WHERE id = 7 | UNCLASSIFIED

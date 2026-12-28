@@ -1,0 +1,61 @@
+    def submit_ticket(
+        self, text: str, requester_id: str, environment: str
+    ) -> Ticket:
+        """Validate and atomically evaluate every ticket step."""
+        if not text or not text.strip():
+            raise ValueError("Ticket text cannot be empty")
+        if requester_id not in USERS:
+            raise ValueError(f"Unknown requester: {requester_id}")
+        parts = split_steps(text)
+        if not parts:
+            raise ValueError("Ticket contains no steps")
+        self.counter += 1
+        ticket = Ticket(
+            f"REQ-{self.counter:04d}", text, requester_id, environment
+        )
+        ticket.steps = [Step(part, detect(part)) for part in parts]
+        self.tickets[ticket.ticket_id] = ticket
+        self._move(ticket, State.EVALUATING)
+        required = [
+            self._decide(ticket, step) for step in ticket.steps
+        ]  # [SC] atomic evaluation
+        if any(s.decision == "BLOCKED" for s in ticket.steps):
+            self._move(ticket, State.BLOCKED)
+            self._log(ticket, "TICKET_BLOCKED", "One or more steps denied")
+        elif any(s.decision == PAUSED for s in ticket.steps):
+            ticket.approvers_required = max(required)
+            ticket.expires_at = (
+                self.now_fn() + APPROVAL_LIFETIME_SECONDS
+            )
+            ticket.token = make_token(ticket, self.secret)
+            self._move(ticket, State.PAUSED_PENDING_HITL_APPROVAL)
+            self._log(ticket, "HITL_PAUSED", "Human approval required")
+        else:
+            self._move(ticket, State.EXECUTING)
+            for step in ticket.steps:
+                self._run(ticket, step)
+            self._move(ticket, State.COMPLETED)
+        return ticket
+
+    def approval_request(self, ticket_id: str) -> dict:
+        """Build the human-readable approval request."""
+        ticket = self._ticket(ticket_id)
+        return {
+            "ticket_id": ticket_id,
+            "ticket text": ticket.text,
+            "steps": [
+                {
+                    "text": step.text,
+                    "labels": step.labels,
+                    "target": target_of(step.text),
+                }
+                for step in ticket.steps
+            ],
+            "environment": ticket.environment,
+            "requester": ticket.requester,
+            "approvers_required": ticket.approvers_required,
+            "approvals so far": list(ticket.approvals),
+            "expires_at": datetime.fromtimestamp(
+                ticket.expires_at, MYT
+            ).strftime("%H:%M:%S"),
+        }
